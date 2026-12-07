@@ -225,31 +225,26 @@ def _reference_photo(employee):
 		return None
 
 
-def _match_face(employee, live_bytes):
-	"""Returns (status, score). Never blocks the check-in: provider problems end up as Review."""
-	provider = str(_conf("match_provider", "none")).lower()
-	if provider == "none":
-		return "Not Checked", None
+def _score_opencv(reference, live):
+	import cv2
+	import numpy as np
+	from face_checkin.verify import _embedding, _get_models
 
-	reference = _reference_photo(employee)
-	if not reference:
-		return "Review", None
+	def _decode(data):
+		return cv2.imdecode(np.frombuffer(data, np.uint8), cv2.IMREAD_COLOR)
 
-	try:
-		if provider == "aws":
-			score = _score_aws(reference, live_bytes)
-		else:
-			frappe.throw(_("Unknown match provider {0}").format(provider))
-	except Exception:
-		frappe.log_error(title="Face Checkin: match failed")
-		return "Review", None
+	ref_img = _decode(reference)
+	live_img = _decode(live)
+	if ref_img is None or live_img is None:
+		raise ValueError("Could not decode photo")
 
-	if score >= flt(_conf("match_threshold", 90)):
-		return "Matched", score
-	if score >= flt(_conf("review_threshold", 70)):
-		return "Review", score
-	return "Failed", score
+	ea = _embedding(ref_img)
+	eb = _embedding(live_img)
+	if ea is None or eb is None:
+		raise ValueError("No face found in photo")
 
+	_, rec = _get_models()
+	return float(rec.match(ea, eb, cv2.FaceRecognizerSF_FR_COSINE))
 
 def _score_aws(reference, live):
 	import boto3  # add boto3 to pyproject dependencies before using this provider

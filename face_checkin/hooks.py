@@ -7,3 +7,9 @@ app_license = "mit"
 
 after_install = "face_checkin.install.after_install"
 after_migrate = "face_checkin.install.after_migrate"
+doc_events = {
+    "Employee Checkin": {
+        "validate": "face_checkin.verify.validate_checkin_face",
+    }
+}
+

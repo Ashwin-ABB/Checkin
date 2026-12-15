@@ -5,6 +5,10 @@ app_description = "Check-in with selfie and geolocation for Frappe HR"
 app_email = "development@pupahomecare.com"
 app_license = "mit"
 
+doctype_js = {
+    "Employee Checkin": "public/js/employee_checkin.js"
+}
+
 after_install = "face_checkin.install.after_install"
 after_migrate = "face_checkin.install.after_migrate"
 doc_events = {
@@ -12,4 +16,3 @@ doc_events = {
         "validate": "face_checkin.verify.validate_checkin_face",
     }
 }
-

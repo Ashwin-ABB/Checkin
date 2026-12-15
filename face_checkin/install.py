@@ -11,6 +11,28 @@ CUSTOM_FIELDS = {
 			"collapsible": 1,
 		},
 		{
+			"fieldname": "fc_section",
+			"label": "Face Check-in",
+			"fieldtype": "Section Break",
+			"insert_after": "device_id",
+			"collapsible": 1,
+		},
+		{
+			"fieldname": "custom_take_selfie",
+			"label": "Take Selfie",
+			"fieldtype": "Button",
+			"insert_after": "fc_section",
+		},
+		{
+			"fieldname": "fc_photo",
+			"label": "Check-in Photo",
+			"fieldtype": "Attach Image",
+			"insert_after": "custom_take_selfie",
+			"read_only": 1,
+			"hidden": 1,
+		},
+
+		{
 			"fieldname": "fc_photo",
 			"label": "Check-in Photo",
 			"fieldtype": "Attach Image",

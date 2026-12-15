@@ -31,8 +31,7 @@ CUSTOM_FIELDS = {
 			"read_only": 1,
 			"hidden": 1,
 		},
-
-		{
+        {
 			"fieldname": "fc_photo",
 			"label": "Check-in Photo",
 			"fieldtype": "Attach Image",

@@ -158,7 +158,17 @@ function auto_fetch_location(frm) {
 function set_location(frm, pos) {
 	const lat = pos.coords.latitude;
 	const lng = pos.coords.longitude;
-	frm.set_value({ latitude: lat, longitude: lng });
+	const values = {
+		fc_latitude: lat,
+		fc_longitude: lng,
+		fc_accuracy: pos.coords.accuracy,
+	};
+
+	// Also fill the standard fields, if this form has them
+	if (frm.fields_dict.latitude) values.latitude = lat;
+	if (frm.fields_dict.longitude) values.longitude = lng;
+
+	frm.set_value(values);
 
 	if (frm.fields_dict.geolocation) {
 		frm.set_value(

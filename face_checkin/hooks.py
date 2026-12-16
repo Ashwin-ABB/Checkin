@@ -8,7 +8,9 @@ app_license = "mit"
 doctype_js = {
     "Employee Checkin": "public/js/employee_checkin.js"
 }
-
+doctype_list_js = {
+    "Employee Checkin": "public/js/employee_checkin_list.js"
+}
 after_install = "face_checkin.install.after_install"
 after_migrate = "face_checkin.install.after_migrate"
 doc_events = {

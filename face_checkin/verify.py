@@ -127,7 +127,7 @@ def validate_checkin_face(doc, method=None):
 		doc.fc_match_status = "Review"
 		frappe.throw(_("No photo found in the Employee master for {0}.").format(doc.employee))
 
-	status, score = compare(doc.fc_photo, master)
+		status, score, reason = compare(doc.fc_photo, master)
 	doc.fc_match_status = status
 	doc.fc_match_score = score
 
@@ -138,9 +138,7 @@ def validate_checkin_face(doc, method=None):
 	# Unverified check-ins (flag mode) stay out of auto attendance until HR approves them
 	doc.skip_auto_attendance = 1
 	if frappe.conf.get("face_checkin_mode", "block") == "block":
-		msg = (
-			_("No face detected in the photo. Please retake it facing the camera.")
-			if status == "Review"
-			else _("Face does not match the employee record.")
-		)
-		frappe.throw(msg)
+		if status == "Review":
+			frappe.log_error(title="Face check: " + reason, message=reason)
+			frappe.throw(_("Face check could not run: {0}").format(reason))
+		frappe.throw(_("Face does not match the employee record."))

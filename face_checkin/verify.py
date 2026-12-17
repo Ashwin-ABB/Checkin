@@ -1,8 +1,8 @@
 """Face verification for Employee Checkin (OpenCV YuNet detector + SFace recogniser).
 
 Site config (optional):
-  face_checkin_mode       "block" (default, reject mismatches) or "flag" (save, mark Mismatch)
-  face_checkin_threshold  cosine similarity, default 0.363 (OpenCV's recommended value)
+  face_checkin_mode       "block" (default, reject mismatches) or "flag" (save, mark for review)
+  face_checkin_threshold  cosine similarity, default 0.363
 """
 import json
 import os
@@ -19,6 +19,7 @@ _models = {}
 
 
 def _get_models():
+	"""Returns (detector, recogniser). Loaded once, then reused."""
 	if not _models:
 		import cv2
 
@@ -36,36 +37,38 @@ def _read_image(file_url, label):
 	"""Returns (image, reason). The reason says why the image could not be used."""
 	import cv2
 
-	try:
-		file_doc = frappe.get_doc("File", {"file_url": file_url})
-	except frappe.DoesNotExistError:
+	name = frappe.db.get_value("File", {"file_url": file_url}, "name")
+	if not name:
 		return None, _("{0}: no File record for {1}").format(label, file_url)
-	path = file_doc.get_full_path()
+	path = frappe.get_doc("File", name).get_full_path()
 	img = cv2.imread(path)
 	if img is None:
-		return None, _("{0}: the file could not be read as an image ({1})").format(label, path)
+		return None, _("{0}: the file could not be read as an image").format(label)
 	h, w = img.shape[:2]
 	scale = 1000.0 / max(h, w)
 	if scale < 1:
 		img = cv2.resize(img, (int(w * scale), int(h * scale)))
 	return img, None
 
+
 def _embedding(img):
-	det, rec = _get_models()
+	"""Face features for the largest face in the image, or None if no face is found."""
+	detector, recogniser = _get_models()
 	h, w = img.shape[:2]
-	det.setInputSize((w, h))
-	_, faces = det.detect(img)
+	detector.setInputSize((w, h))
+	_retval, faces = detector.detect(img)
 	if faces is None or len(faces) == 0:
 		return None
 	face = max(faces, key=lambda f: f[2] * f[3])  # largest face
-	return rec.feature(rec.alignCrop(img, face))
+	aligned = recogniser.alignCrop(img, face)
+	return recogniser.feature(aligned)
 
 
 def compare(photo_url, master_url):
-	"""Returns (status, score, reason)."""
+	"""Returns (status, score, reason). status is Matched, Failed or Review."""
 	import cv2
 
-	_, rec = _get_models()
+	_detector, recogniser = _get_models()
 	a, why_a = _read_image(photo_url, _("Check-in photo"))
 	b, why_b = _read_image(master_url, _("Employee master photo"))
 	if a is None or b is None:
@@ -76,7 +79,7 @@ def compare(photo_url, master_url):
 		return "Review", None, _("No face found in the check-in photo")
 	if eb is None:
 		return "Review", None, _("No face found in the Employee master photo")
-	score = float(rec.match(ea, eb, cv2.FaceRecognizerSF_FR_COSINE))
+	score = float(recogniser.match(ea, eb, cv2.FaceRecognizerSF_FR_COSINE))
 	threshold = float(frappe.conf.get("face_checkin_threshold", 0.363))
 	return ("Matched" if score >= threshold else "Failed"), score, None
 
@@ -101,7 +104,7 @@ def validate_checkin_face(doc, method=None):
 	if not doc.get("latitude") or not doc.get("longitude"):
 		frappe.throw(_("Location is required. Please allow location access and retake the selfie."))
 
-	# Fill the map pin so HR can see the check-in location on the Geolocation field
+	# Map pin so HR can see the check-in location
 	doc.geolocation = json.dumps(
 		{
 			"type": "FeatureCollection",
@@ -135,10 +138,10 @@ def validate_checkin_face(doc, method=None):
 		doc.skip_auto_attendance = 0
 		return
 
-	# Unverified check-ins (flag mode) stay out of auto attendance until HR approves them
+	# Unverified check-ins stay out of auto attendance until HR approves them
 	doc.skip_auto_attendance = 1
 	if frappe.conf.get("face_checkin_mode", "block") == "block":
 		if status == "Review":
-			frappe.log_error(title="Face check: " + reason, message=reason)
+			frappe.log_error(title="Face check could not run", message=reason)
 			frappe.throw(_("Face check could not run: {0}").format(reason))
 		frappe.throw(_("Face does not match the employee record."))

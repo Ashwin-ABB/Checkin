@@ -62,6 +62,7 @@ async function open_selfie_checkin(listview, next) {
 	}
 
 	const time = frappe.datetime.now_datetime();
+	const employee_name = listview.checkin_employee?.employee_name || "";
 	let selfie = null;
 	let stream = null;
 
@@ -69,6 +70,7 @@ async function open_selfie_checkin(listview, next) {
 		title: next.label,
 		fields: [
 			{ fieldname: "time", label: __("Time"), fieldtype: "Datetime", read_only: 1, default: time },
+			{ fieldname: "employee_name", label: __("Employee Name"), fieldtype: "Data", read_only: 1, default: employee_name },
 			{ fieldtype: "Section Break", hide_border: 1 },
 			{ fieldname: "latitude", label: __("Latitude"), fieldtype: "Float", precision: "7", read_only: 1, default: coords.latitude },
 			{ fieldtype: "Column Break" },

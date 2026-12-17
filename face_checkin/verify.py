@@ -127,7 +127,7 @@ def validate_checkin_face(doc, method=None):
 		doc.fc_match_status = "Review"
 		frappe.throw(_("No photo found in the Employee master for {0}.").format(doc.employee))
 
-		status, score, reason = compare(doc.fc_photo, master)
+	status, score, reason = compare(doc.fc_photo, master)
 	doc.fc_match_status = status
 	doc.fc_match_score = score
 

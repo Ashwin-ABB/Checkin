@@ -32,19 +32,23 @@ def _get_models():
 	return _models["det"], _models["rec"]
 
 
-def _read_image(file_url):
+def _read_image(file_url, label):
+	"""Returns (image, reason). The reason says why the image could not be used."""
 	import cv2
 
-	file_doc = frappe.get_doc("File", {"file_url": file_url})
-	img = cv2.imread(file_doc.get_full_path())
+	try:
+		file_doc = frappe.get_doc("File", {"file_url": file_url})
+	except frappe.DoesNotExistError:
+		return None, _("{0}: no File record for {1}").format(label, file_url)
+	path = file_doc.get_full_path()
+	img = cv2.imread(path)
 	if img is None:
-		return None
+		return None, _("{0}: the file could not be read as an image ({1})").format(label, path)
 	h, w = img.shape[:2]
 	scale = 1000.0 / max(h, w)
 	if scale < 1:
 		img = cv2.resize(img, (int(w * scale), int(h * scale)))
-	return img
-
+	return img, None
 
 def _embedding(img):
 	det, rec = _get_models()
@@ -58,19 +62,23 @@ def _embedding(img):
 
 
 def compare(photo_url, master_url):
-	"""Returns (status, score)."""
+	"""Returns (status, score, reason)."""
 	import cv2
 
 	_, rec = _get_models()
-	a, b = _read_image(photo_url), _read_image(master_url)
+	a, why_a = _read_image(photo_url, _("Check-in photo"))
+	b, why_b = _read_image(master_url, _("Employee master photo"))
 	if a is None or b is None:
-		return "Review", None
-	ea, eb = _embedding(a), _embedding(b)
-	if ea is None or eb is None:
-		return "Review", None
+		return "Review", None, why_a or why_b
+	ea = _embedding(a)
+	eb = _embedding(b)
+	if ea is None:
+		return "Review", None, _("No face found in the check-in photo")
+	if eb is None:
+		return "Review", None, _("No face found in the Employee master photo")
 	score = float(rec.match(ea, eb, cv2.FaceRecognizerSF_FR_COSINE))
 	threshold = float(frappe.conf.get("face_checkin_threshold", 0.363))
-	return ("Matched" if score >= threshold else "Failed"), score
+	return ("Matched" if score >= threshold else "Failed"), score, None
 
 
 def validate_checkin_face(doc, method=None):
